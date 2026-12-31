@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PDF to Digital Text Book</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,700&family=Karla:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#e8eef0;--ink:#14283a;--muted:#546977;--panel:#fff;--cloth:#1d4e5f;--ribbon:#f2b134;--paper:#fffdf6;--text:#262a2e;--line:#b9c9d0}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0f1c26;--ink:#e6eff2;--muted:#9db1bc;--panel:#182a37;--cloth:#2b6a7d;--paper:#ece7da;--text:#222;--line:#37505f}}
+*{box-sizing:border-box;margin:0}
+body{font-family:Karla,system-ui,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;padding:20px}
+main{max-width:980px;margin:auto}
+header{font:700 1.4rem Fraunces,Georgia,serif;display:flex;align-items:center;gap:10px}
+header i{width:14px;height:28px;background:var(--ribbon);clip-path:polygon(0 0,100% 0,100% 100%,50% 75%,0 100%)}
+h1{font:700 clamp(2rem,6vw,3.4rem)/1.1 Fraunces,Georgia,serif;margin:36px 0 12px}
+p.sub{color:var(--muted);max-width:52ch;line-height:1.6}
+#drop{display:block;margin:28px 0 16px;padding:48px 20px;text-align:center;background:var(--panel);border:2px dashed var(--line);border-radius:6px 18px 18px 6px;border-left:14px solid var(--cloth);cursor:pointer;transition:.2s}
+#drop:hover,#drop.over,#drop:focus-within{border-color:var(--ribbon);transform:translateY(-2px)}
+#drop b{display:block;font:700 1.3rem Fraunces,Georgia,serif;margin-bottom:6px}
+#file{position:absolute;opacity:0;width:1px}
+button{font:700 1rem Karla,sans-serif;padding:11px 20px;border-radius:8px;border:2px solid var(--cloth);background:var(--cloth);color:#fff;cursor:pointer}
+button.ghost{background:transparent;color:var(--ink)}
+button:disabled{opacity:.35;cursor:default}
+button:focus-visible{outline:3px solid var(--ribbon);outline-offset:2px}
+#status{margin-top:16px;min-height:1.4em}
+progress{width:100%;accent-color:var(--ribbon)}
+[hidden]{display:none!important}
+.bar{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center;margin:18px 0}
+#title{font:700 1.3rem Fraunces,Georgia,serif;text-align:center;margin-top:24px;overflow-wrap:anywhere}
+.cover{background:var(--cloth);padding:10px;border-radius:12px;margin:16px auto 0;box-shadow:0 18px 40px #0005}
+#book{position:relative;height:min(68vh,560px);min-height:380px;perspective:2200px;touch-action:pan-y}
+.pg{position:absolute;top:0;bottom:0;width:50%;background:var(--paper);color:var(--text);padding:28px 30px 44px;overflow:hidden}
+.L{left:0;box-shadow:inset -22px 0 24px -18px #0004}.R{right:0;box-shadow:inset 22px 0 24px -18px #0004}
+.body{height:100%;overflow:hidden;font:1rem/1.65 Fraunces,Georgia,serif;white-space:pre-wrap;overflow-wrap:anywhere}
+.num{position:absolute;bottom:14px;left:0;right:0;text-align:center;font-size:.8rem;color:#777}
+.leaf{position:absolute;top:0;bottom:0;width:50%;transform-style:preserve-3d;transition:transform .8s cubic-bezier(.45,.05,.35,1);z-index:3}
+.leaf .pg{width:100%;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.leaf .back{transform:rotateY(180deg)}
+.single .pg,.single .leaf{width:100%}
+@media(max-width:700px){body{padding:14px}.pg{padding:22px 20px 40px}.body{font-size:.95rem}}
+@media(prefers-reduced-motion:reduce){*{transition-duration:.01ms!important}}
+
+/* hero */
+body{background:radial-gradient(circle at 12% 8%,#f2b13455,transparent 38%),radial-gradient(circle at 90% 20%,#2a9d8f55,transparent 42%),radial-gradient(circle at 50% 100%,#e76f8a40,transparent 45%),var(--bg);background-attachment:fixed}
+#home{text-align:center;max-width:640px;margin:auto;padding-top:24px}
+h1{margin:20px 0 4px;text-wrap:balance}
+.art{width:150px;height:96px;margin:auto;position:relative;perspective:600px;background:var(--cloth);border-radius:8px;box-shadow:0 14px 30px #0004}
+.art::before,.art::after,.art i{content:"";position:absolute;top:7px;bottom:7px;width:68px;background:repeating-linear-gradient(transparent 0 11px,#0002 11px 13px) 8px 4px/52px 100% no-repeat,var(--paper)}
+.art::before{left:7px}.art::after,.art i{left:75px}
+.art i{transform-origin:left;backface-visibility:visible;z-index:1;animation:turn 3s ease-in-out infinite}
+.art i:nth-child(2){animation-delay:.25s}.art i:nth-child(3){animation-delay:.5s}
+@keyframes turn{0%,15%{transform:rotateY(0)}70%,100%{transform:rotateY(-180deg)}}
+#drop{border:2px dashed var(--cloth);border-radius:20px;box-shadow:0 20px 45px #14283a22}
+#drop em{display:block;font-size:2.6rem;font-style:normal;margin-bottom:8px}
+button{border-radius:99px;transition:transform .15s,box-shadow .15s}
+button:not(:disabled):hover{transform:translateY(-2px);box-shadow:0 8px 18px #0003}
+@media(prefers-reduced-motion:reduce){.art i{animation:none}}
+/* page turn */
+body{overflow-x:hidden}
+.body img{width:100%;height:100%;object-fit:contain}
+.strip{position:absolute;top:0;bottom:0;transform-style:preserve-3d;transform-origin:left;z-index:3}
+.face{position:absolute;top:0;bottom:0;left:0;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.face.back{transform:rotateY(180deg)}
+.face::after{content:"";position:absolute;inset:0;background:#000;opacity:var(--shade,0)}
+.face .pg{right:auto}
+.cast{position:absolute;top:0;bottom:0;transform-origin:left;background:linear-gradient(90deg,transparent 50%,#0006);z-index:2;pointer-events:none}
+</style>
+</head>
+<body>
+<main>
+<section id="home">
+  <div class="art" aria-hidden="true"><i></i><i></i><i></i></div>
+  <h1>PDF to Digital Text Book</h1>
+  <label id="drop"><em aria-hidden="true">📄</em><b>Drop your PDF here</b>or tap to choose a file<input id="file" type="file" accept="application/pdf"></label>
+  <button class="ghost" id="sample">Try a sample book</button>
+  <div id="status" role="status"></div>
+  <progress id="prog" max="1" value="0" hidden></progress>
+</section>
+
+<section id="reader" hidden>
+  <div id="title"></div>
+  <div class="cover"><div id="book"></div></div>
+  <div class="bar"><button id="prev">Previous</button><span id="count"></span><button id="next">Next</button></div>
+  <input id="seek" type="range" min="0" style="width:100%" aria-label="Go to page">
+  <div class="bar"><button id="dl" class="ghost">Download text</button><button id="again" class="ghost">Convert another PDF</button></div>
+</section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let blocks=[],figs=new Set(),text='',name='',pages=[],at=0,busy=false,single=false;
+
+async function convert(f){
+  if(!f)return;
+  if(!/\.pdf$/i.test(f.name)&&f.type!=='application/pdf'){$('status').textContent='That file is not a PDF. Choose a .pdf file.';return;}
+  if(!window.pdfjsLib){$('status').textContent='The PDF reader did not load. Check your internet and reload.';return;}
+  $('prog').hidden=false;$('prog').value=0;$('status').textContent='Converting…';
+  try{
+    const doc=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;
+    let out='',list=[];figs=new Set();
+    for(let n=1;n<=doc.numPages;n++){
+      const pg=await doc.getPage(n),items=(await pg.getTextContent()).items,start=out.length;
+      let y=null;
+      for(const it of items){
+        const ny=it.transform[5];
+        if(y!==null&&it.str&&Math.abs(y-ny)>(it.height||10)*1.8)out+='\n\n';
+        out+=it.str+(it.hasEOL?' ':'');
+        if(it.str)y=ny;
+      }
+      out+='\n\n';
+      const part=out.slice(start).replace(/[ \t]+/g,' ').trim();
+      if(part)list.push(part);
+      if(figs.size<30)for(const img of await pictures(pg))list.push({img});
+      $('prog').value=n/doc.numPages;
+    }
+    out=out.replace(/[ \t]+/g,' ').replace(/\n{3,}/g,'\n\n').trim();
+    if(!out&&!list.length){$('status').textContent='No selectable text found. This looks like a scanned PDF, which needs OCR.';return;}
+    $('status').textContent='';
+    open(f.name.replace(/\.pdf$/i,''),list);
+  }catch(e){
+    $('status').textContent='Could not read this PDF. It may be damaged or password protected.';
+  }finally{$('prog').hidden=true;}
+}
+
+async function pictures(pg){
+  const O=pdfjsLib.OPS,mul=pdfjsLib.Util.transform,ops=await pg.getOperatorList();
+  let m=[1,0,0,1,0,0],stack=[],boxes=[];
+  ops.fnArray.forEach((fn,i)=>{
+    const a=ops.argsArray[i];
+    if(fn===O.save)stack.push(m);
+    else if(fn===O.restore||fn===O.paintFormXObjectEnd)m=stack.pop()||m;
+    else if(fn===O.transform)m=mul(m,a);
+    else if(fn===O.paintFormXObjectBegin){stack.push(m);if(a[0])m=mul(m,a[0]);}
+    else if(fn===O.paintImageXObject||fn===O.paintInlineImageXObject)boxes.push(m);
+  });
+  if(!boxes.length)return [];
+  const vp=pg.getViewport({scale:1.5}),c=document.createElement('canvas');
+  c.width=vp.width;c.height=vp.height;
+  await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+  const found=[];
+  for(const b of boxes){
+    const t=mul(vp.transform,b),xs=[t[4],t[4]+t[0],t[4]+t[2],t[4]+t[0]+t[2]],ys=[t[5],t[5]+t[1],t[5]+t[3],t[5]+t[1]+t[3]];
+    const x=Math.max(0,Math.min(...xs)),y=Math.max(0,Math.min(...ys)),w=Math.min(c.width,Math.max(...xs))-x,h=Math.min(c.height,Math.max(...ys))-y;
+    if(w<120||h<100||w*h>c.width*c.height*.9)continue;
+    const d=document.createElement('canvas');d.width=w;d.height=h;
+    d.getContext('2d').drawImage(c,x,y,w,h,0,0,w,h);
+    const url=d.toDataURL('image/jpeg',.85);
+    if(!figs.has(url)&&figs.size<30){figs.add(url);found.push(url);}
+  }
+  return found;
+}
+
+function open(n,list){name=n;blocks=list;text=list.filter(b=>typeof b==='string').join('\n\n');$('home').hidden=true;$('reader').hidden=false;$('title').textContent=n;at=0;paginate();}
+
+function paginate(){
+  single=innerWidth<=700;
+  const book=$('book');
+  book.className=single?'single':'';
+  book.innerHTML=page(-1,'L');
+  const box=book.querySelector('.body');
+  const done=pages.length?at/pages.length:0;
+  pages=[];
+  for(const block of blocks){
+    if(typeof block!=='string'){pages.push(block);continue;}
+    const words=block.match(/\S+\s*/g)||[];
+    for(let i=0;i<words.length;){
+      let lo=1,hi=Math.min(400,words.length-i);
+      while(lo<hi){
+        const m=Math.ceil((lo+hi)/2);
+        box.textContent=words.slice(i,i+m).join('').trimEnd();
+        box.scrollHeight>box.clientHeight?hi=m-1:lo=m;
+      }
+      pages.push(words.slice(i,i+lo).join('').trim());
+      i+=lo;
+    }
+  }
+  at=Math.min(pages.length-1,Math.floor(done*pages.length));
+  if(!single)at-=at%2;
+  $('seek').max=pages.length-1;
+  render();
+}
+
+function page(i,cls){
+  const d=document.createElement('div'),c=pages[i];
+  if(c&&c.img)d.innerHTML=`<img src="${c.img}" alt="Figure from the book">`;else d.textContent=c||'';
+  return `<div class="pg ${cls}"><div class="body">${d.innerHTML}</div><span class="num">${pages[i]?i+1:''}</span></div>`;
+}
+
+function render(){
+  const step=single?1:2;
+  $('book').innerHTML=single?page(at,'R'):page(at,'L')+page(at+1,'R');
+  const end=Math.min(at+step,pages.length);
+  $('count').textContent=`Page ${at+1}${!single&&end>at+1?'–'+end:''} of ${pages.length}`;
+  $('prev').disabled=at===0;$('next').disabled=at+step>=pages.length;
+  $('seek').value=at;
+}
+
+function flip(dir){
+  const step=single?1:2,to=at+dir*step;
+  if(busy||to<0||to>=pages.length)return;
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches){at=to;render();return;}
+  busy=true;
+  const from=Math.min(at,to),N=14,book=$('book');
+  book.innerHTML=single?page(from+1,'R'):page(from,'L')+page(from+3,'R');
+  const W=single?book.clientWidth:book.clientWidth/2,sw=W/N;
+  const front=page(single?from:from+1,'R'),back=single?'<div class="pg L"></div>':page(from+2,'L');
+  const face=(html,off,cls)=>`<div class="face ${cls}" style="width:${sw+1}px">${html.replace('class="pg',`style="width:${W}px;left:${-off}px" class="pg`)}</div>`;
+  let strips='';
+  for(let k=N-1;k>=0;k--)strips=`<div class="strip" style="width:${sw}px;left:${k?sw:single?0:W}px">${face(front,k*sw,'')}${face(back,(N-1-k)*sw-1,'back')}${strips}</div>`;
+  book.insertAdjacentHTML('beforeend',`<div class="cast" style="left:${single?0:W}px;width:${W}px"></div>${strips}`);
+  const els=book.querySelectorAll('.strip'),cast=book.querySelector('.cast');
+  let t0;
+  const frame=t=>{
+    t0??=t;
+    const r=Math.min(1,(t-t0)/1100),e=r<.5?4*r*r*r:1-Math.pow(2-2*r,3)/2;
+    const a=180*(dir>0?e:1-e),lift=Math.sin(a*Math.PI/180),bend=55*lift;
+    els.forEach((el,k)=>{
+      el.style.transform=`rotateY(${k?bend/(N-1):-(a+bend/2)}deg)`;
+      const ang=a+bend*(.5-k/(N-1));
+      el.style.setProperty('--shade',(Math.sin(ang*Math.PI/180)*.3).toFixed(3));
+    });
+    cast.style.opacity=lift;
+    cast.style.transform=`scaleX(${Math.abs(Math.cos(a*Math.PI/180))})`;
+    if(r<1)requestAnimationFrame(frame);else{at=to;busy=false;render();}
+  };
+  requestAnimationFrame(frame);
+}
+
+$('file').onchange=e=>{convert(e.target.files[0]);e.target.value='';};
+const drop=$('drop');
+['dragover','dragenter'].forEach(v=>drop.addEventListener(v,e=>{e.preventDefault();drop.classList.add('over');}));
+drop.addEventListener('dragleave',()=>drop.classList.remove('over'));
+drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('over');convert(e.dataTransfer.files[0]);});
+$('next').onclick=()=>flip(1);
+$('prev').onclick=()=>flip(-1);
+$('seek').oninput=e=>{if(busy)return;at=+e.target.value;if(!single)at-=at%2;render();};
+addEventListener('keydown',e=>{if($('reader').hidden||e.target.id==='seek')return;if(e.key==='ArrowRight')flip(1);if(e.key==='ArrowLeft')flip(-1);});
+let sx=0;
+$('book').addEventListener('touchstart',e=>sx=e.touches[0].clientX,{passive:true});
+$('book').addEventListener('touchend',e=>{const d=e.changedTouches[0].clientX-sx;if(Math.abs(d)>40)flip(d<0?1:-1);});
+let w=innerWidth,timer;
+addEventListener('resize',()=>{clearTimeout(timer);timer=setTimeout(()=>{if(innerWidth!==w&&!$('reader').hidden&&!busy){w=innerWidth;paginate();}},250);});
+$('dl').onclick=()=>{
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));
+  a.download=name+'.txt';a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+$('again').onclick=()=>{$('reader').hidden=true;$('home').hidden=false;pages=[];};
+const diagram='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 260" font-family="sans-serif" font-size="14" fill="#14283a"><rect width="300" height="260" fill="#dff1fb"/><circle cx="45" cy="45" r="24" fill="#f2b134"/><g fill="#fff"><circle cx="160" cy="65" r="25"/><circle cx="190" cy="55" r="30"/><circle cx="220" cy="68" r="23"/></g><path d="M0 200H170L240 120L300 200V260H0Z" fill="#7aa95c"/><path d="M0 200H170V260H0Z" fill="#3b8dbd"/><path d="M70 190V100M60 112L70 98L80 112M210 100v45M200 133l10 14 10-14" stroke="#14283a" stroke-width="3" fill="none"/><text x="30" y="230">Evaporation</text><text x="140" y="22">Condensation</text><text x="190" y="230">Rain and rivers</text></svg>');
+$('sample').onclick=()=>open('The Water Cycle',[{img:diagram},Array(5).fill('Chapter: The water cycle\n\nWater moves constantly between the oceans, the air and the land. The Sun warms the surface, and water evaporates into vapour. As the vapour rises it cools and condenses into tiny droplets that form clouds.\n\nWhen the droplets grow heavy they fall as rain or snow. Some water soaks into the ground, some flows through rivers, and in time much of it returns to the sea, where the journey begins again.').join('\n\n')]);
+</script>
+</body>
+</html>
